@@ -14625,6 +14625,7 @@ MonoBehaviour:
   m_Size: {x: 10, y: 10, z: 10}
   m_Center: {x: 0, y: 2, z: 0}
   m_LayerMask:
+    serializedVersion: 2
     m_Bits: 4294967295
   m_UseGeometry: 0
   m_DefaultArea: 0
@@ -14638,8 +14639,6 @@ MonoBehaviour:
   m_MinRegionArea: 2
   m_NavMeshData: {fileID: 23800000, guid: a5c4a0a2f390dc7488cfac24230f07e9, type: 2}
   m_BuildHeightMesh: 0
-  m_LastPosition: {x: -85.08, y: 0, z: -268.8}
-  m_LastRotation: {x: 0, y: 0, z: 0, w: 1}
 --- !u!154 &714183209
 TerrainCollider:
   m_ObjectHideFlags: 0
@@ -33306,15 +33305,15 @@ RectTransform:
   m_GameObject: {fileID: 1233515649}
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 0.6701174, y: 0.7378162, z: 1}
+  m_LocalScale: {x: 0.32701617, y: 0.35924396, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 74613675}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0.5, y: 0}
-  m_AnchorMax: {x: 0.5, y: 1}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 1, y: 1}
   m_AnchoredPosition: {x: 0.5, y: 0}
-  m_SizeDelta: {x: 101, y: -260}
+  m_SizeDelta: {x: -461, y: -260}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1233515651
 MonoBehaviour:
@@ -34047,6 +34046,12 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 76736e8265d57db45880f4c76d23f4c1, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1336294794}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 76736e8265d57db45880f4c76d23f4c1, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1336294795}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 76736e8265d57db45880f4c76d23f4c1, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1336294797}
   m_SourcePrefab: {fileID: 100100000, guid: 76736e8265d57db45880f4c76d23f4c1, type: 3}
 --- !u!1 &1336294782 stripped
 GameObject:
@@ -34094,14 +34099,22 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   player: {fileID: 784900417}
   navMeshAgent: {fileID: 1336294784}
+  advertencia: {fileID: 1336294795}
   patrolPoints:
   - {fileID: 325523976}
   - {fileID: 1044465249}
   - {fileID: 1044465249}
+  patrolSpeed: 2
+  waitAtPoint: 1
   visionRadius: 20
   visionAngle: 90
-  patrolSpeed: 2
+  closeDetectionRadius: 4
+  eyeHeight: 1.5
+  obstacleMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
   chaseSpeed: 4.5
+  loseSightTime: 2
 --- !u!65 &1336294786
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -34342,6 +34355,41 @@ AudioSource:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
+--- !u!114 &1336294795
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1336294782}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ab9243df5e6c1dc479e7c93ed4f97f5b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MohanAdvertencia
+  imagenAdvertencia: {fileID: 74613674}
+  audioAdvertencia: {fileID: 1336294790}
+  sonidoAdvertencia: {fileID: 8300000, guid: 3504e480492d07b42ba78c9dcd6f8c48, type: 3}
+  cooldownSonido: 3.5
+--- !u!95 &1336294796 stripped
+Animator:
+  m_CorrespondingSourceObject: {fileID: 5866666021909216657, guid: 76736e8265d57db45880f4c76d23f4c1, type: 3}
+  m_PrefabInstance: {fileID: 1336294781}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &1336294797
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1336294782}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6a7bff7279a7aa14ea558aa70a1deb2c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::AnimationsMohan
+  animator: {fileID: 1336294796}
+  umbralRun: 2.5
 --- !u!4 &1343578211 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 8056542487826966525, guid: c65625e040ac42e46ba4222b69c41558, type: 3}
@@ -47170,14 +47218,22 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   player: {fileID: 784900417}
   navMeshAgent: {fileID: 1832422762}
+  advertencia: {fileID: 0}
   patrolPoints:
   - {fileID: 2090993766}
   - {fileID: 364170281}
   - {fileID: 1347588267}
+  patrolSpeed: 2
+  waitAtPoint: 1
   visionRadius: 8
   visionAngle: 90
-  patrolSpeed: 2
+  closeDetectionRadius: 4
+  eyeHeight: 1.5
+  obstacleMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
   chaseSpeed: 4.5
+  loseSightTime: 2
 --- !u!65 &1832422765
 BoxCollider:
   m_ObjectHideFlags: 0

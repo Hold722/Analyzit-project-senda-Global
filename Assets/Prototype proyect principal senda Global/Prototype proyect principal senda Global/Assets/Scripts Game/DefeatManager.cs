@@ -14,9 +14,15 @@ public class DefeatManager : MonoBehaviour
 
     private bool cargandoEscena = false;
 
+    void Awake()
+    {
+        LiberarCursor();
+    }
+
     void Start()
     {
         Time.timeScale = 1f;
+        LiberarCursor();
 
         if (botonReintentar != null)
         {
@@ -31,12 +37,22 @@ public class DefeatManager : MonoBehaviour
         }
     }
 
+    void Update()
+    {
+        // Refuerzo por si algún script de cámara/jugador intenta bloquearlo en el primer frame
+        if (!cargandoEscena && (Cursor.lockState != CursorLockMode.None || !Cursor.visible))
+        {
+            LiberarCursor();
+        }
+    }
+
     public void ReiniciarNivel()
     {
         if (cargandoEscena) return;
         cargandoEscena = true;
 
         Time.timeScale = 1f;
+        LiberarCursor();
         DesactivarBotones();
 
         if (!string.IsNullOrEmpty(nombreEscenaNivel))
@@ -51,12 +67,19 @@ public class DefeatManager : MonoBehaviour
         cargandoEscena = true;
 
         Time.timeScale = 1f;
+        LiberarCursor();
         DesactivarBotones();
 
         if (!string.IsNullOrEmpty(nombreEscenaMenu))
         {
             SceneManager.LoadScene(nombreEscenaMenu);
         }
+    }
+
+    void LiberarCursor()
+    {
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
     }
 
     void DesactivarBotones()

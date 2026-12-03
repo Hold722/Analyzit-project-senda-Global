@@ -5,8 +5,13 @@ public class PatasolaPatrol : MonoBehaviour
 {
     [Header("Movement & Vision")]
     public float speed = 15f;
-    public Transform player; // ¡OJO! Hay que arrastrar el jugador aquí en el Inspector
+    public Transform player; // Arrastra aquí el jugador en el Inspector
     public float visionRadius = 35f;
+
+    [Header("Warning UI & Audio")]
+    public GameObject AdvertenciaImagen;
+    public AudioSource AudioAdvertencia;
+    private bool advertenciaActiva = false;
 
     [Header("Patrol Route")]
     public Transform[] patrolPoints;
@@ -20,10 +25,28 @@ public class PatasolaPatrol : MonoBehaviour
     private NavMeshAgent agent;
     private Animator anim;
 
+    void Awake()
+    {
+        if (AudioAdvertencia == null)
+        {
+            AudioAdvertencia = GetComponentInChildren<AudioSource>();
+        }
+
+        if (AudioAdvertencia == null)
+        {
+            Debug.LogWarning("PatasolaPatrol: no encontré ningún AudioSource. Arrástralo al campo Audio Advertencia.", this);
+        }
+    }
+
     void Start()
     {
         agent = GetComponent<NavMeshAgent>();
         anim = GetComponent<Animator>();
+
+        if (AdvertenciaImagen != null)
+        {
+            AdvertenciaImagen.SetActive(false);
+        }
 
         if (agent != null)
         {
@@ -37,51 +60,52 @@ public class PatasolaPatrol : MonoBehaviour
     {
         if (agent == null) return;
 
-        // 1. Enviamos la velocidad al Animator para el Blend Tree (Salto quieta vs Salto moviéndose)
+        // 1. Velocidad para el Animator
         if (anim != null)
         {
             float currentSpeed = agent.velocity.magnitude;
             anim.SetFloat("Speed", currentSpeed);
         }
 
-        // 2. CONTROL DE SEGURIDAD: Si no has arrastrado al jugador, solo patrulla y no se bugea
+        // 2. Si no hay jugador asignado, solo patrulla
         if (player == null)
         {
+            OcultarAdvertencia();
             HandlePatrol();
             return;
         }
 
-        // 3. Calcular distancia real al jugador
+        // 3. Distancia real al jugador
         float distanceToPlayer = Vector3.Distance(transform.position, player.position);
 
-        // 4. ¿EL JUGADOR ENTRÓ EN EL RANGO?
+        // 4. Rango de visión: Chase + Advertencia
         if (distanceToPlayer <= visionRadius)
         {
-            // ESTADO: CHASE (Persecución directa)
             isWaiting = false;
             agent.SetDestination(player.position);
+            MostrarAdvertencia();
         }
         else
         {
-            // ESTADO: PATROL (Seguir la ruta de waypoints)
+            OcultarAdvertencia();
             HandlePatrol();
         }
     }
 
     void HandlePatrol()
     {
-        // Si llegó al waypoint y no está esperando todavía
+        if (patrolPoints == null || patrolPoints.Length == 0) return;
+
         if (!agent.pathPending && agent.remainingDistance <= agent.stoppingDistance && !isWaiting)
         {
             isWaiting = true;
             waitTimer = waitTime;
         }
 
-        // Cuenta regresiva del tiempo de espera en el punto
         if (isWaiting)
         {
             waitTimer -= Time.deltaTime;
-            if (waitTimer <= 0)
+            if (waitTimer <= 0f)
             {
                 isWaiting = false;
                 MoveToNextPoint();
@@ -91,10 +115,42 @@ public class PatasolaPatrol : MonoBehaviour
 
     void MoveToNextPoint()
     {
-        if (patrolPoints.Length == 0) return;
+        if (patrolPoints == null || patrolPoints.Length == 0) return;
 
         agent.SetDestination(patrolPoints[currentPointIndex].position);
         currentPointIndex = (currentPointIndex + 1) % patrolPoints.Length;
+    }
+
+    public void MostrarAdvertencia()
+    {
+        if (AdvertenciaImagen != null && !AdvertenciaImagen.activeSelf)
+        {
+            AdvertenciaImagen.SetActive(true);
+        }
+
+        if (!advertenciaActiva)
+        {
+            advertenciaActiva = true;
+
+            if (AudioAdvertencia != null && AudioAdvertencia.clip != null)
+            {
+                AudioAdvertencia.PlayOneShot(AudioAdvertencia.clip);
+            }
+            else if (AudioAdvertencia != null)
+            {
+                AudioAdvertencia.Play();
+            }
+        }
+    }
+
+    public void OcultarAdvertencia()
+    {
+        if (AdvertenciaImagen != null && AdvertenciaImagen.activeSelf)
+        {
+            AdvertenciaImagen.SetActive(false);
+        }
+
+        advertenciaActiva = false;
     }
 
     private void OnDrawGizmosSelected()

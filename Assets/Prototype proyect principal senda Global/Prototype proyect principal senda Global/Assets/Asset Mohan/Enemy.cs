@@ -4,112 +4,201 @@ using UnityEngine.AI;
 public class EnemyPatrol : MonoBehaviour
 {
     [Header("Referencias")]
-    public Transform player;
+    public Transform player;                 // Si está vacío busca el tag "Player"
     public NavMeshAgent navMeshAgent;
+    public MohanAdvertencia advertencia;     // Arrastra aquí el componente MohanAdvertencia
 
-    [Header("Puntos de Patrullaje")]
+    [Header("Patrullaje")]
     public Transform[] patrolPoints;
-    private int currentPointIndex = 0;
-
-    [Header("Configuración de Visión")]
-    public float visionRadius = 8f;          // Distancia máxima a la que puede ver
-    [Range(0, 360)]
-    public float visionAngle = 90f;          // Ángulo del cono de visión (ej. 90 grados al frente)
-
-    [Header("Configuración de Movimiento")]
     public float patrolSpeed = 2f;
-    public float chaseSpeed = 4.5f;
+    public float waitAtPoint = 1f;
 
-    void Start()
+    [Header("Visión")]
+    public float visionRadius = 12f;
+    [Range(0, 360)] public float visionAngle = 120f;
+    public float closeDetectionRadius = 4f;   // Te siente aunque estés de lado o atrás
+    public float eyeHeight = 1.5f;
+    public LayerMask obstacleMask = ~0;
+
+    [Header("Persecución")]
+    public float chaseSpeed = 4.5f;
+    public float loseSightTime = 2f;
+
+    private int currentPointIndex;
+    private float waitTimer;
+    private float loseTimer;
+    private bool chasing;
+
+    private void Awake()
     {
-        // Buscar componentes automáticamente si no están asignados
-        if (navMeshAgent == null)
-            navMeshAgent = GetComponent<NavMeshAgent>();
+        if (navMeshAgent == null) navMeshAgent = GetComponent<NavMeshAgent>();
 
         if (player == null)
         {
-            GameObject playerObj = GameObject.FindGameObjectWithTag("Player");
-            if (playerObj != null)
-                player = playerObj.transform;
+            GameObject p = GameObject.FindGameObjectWithTag("Player");
+            if (p != null) player = p.transform;
         }
 
-        // Iniciar el patrullaje si hay puntos configurados
-        if (patrolPoints.Length > 0)
-        {
-            MoveToNextPoint();
-        }
+        Animator anim = GetComponentInChildren<Animator>();
+        if (anim != null) anim.applyRootMotion = false;
     }
 
-    void Update()
+    private void Start()
     {
-        if (navMeshAgent == null) return;
-
-        // Comprobar si el jugador está en el campo de visión
-        if (CanSeePlayer())
+        if (navMeshAgent == null)
         {
-            navMeshAgent.speed = chaseSpeed;
-            navMeshAgent.destination = player.position;
-            return; // Lo persigue y frena temporalmente el patrullaje
+            Debug.LogError("EnemyPatrol: falta el NavMeshAgent en Mohan.", this);
+            enabled = false;
+            return;
         }
 
-        // Si no lo ve, continúa patrullando a velocidad normal
-        navMeshAgent.speed = patrolSpeed;
-        PatrolLogic();
-    }
+        if (player == null)
+            Debug.LogWarning("EnemyPatrol: no hay jugador (revisa el tag Player).", this);
 
-    bool CanSeePlayer()
-    {
-        if (player == null) return false;
+        if (patrolPoints == null || patrolPoints.Length == 0)
+            Debug.LogWarning("EnemyPatrol: no hay Patrol Points.", this);
 
-        // 1. Verificar la distancia entre el enemigo y el jugador
-        float distanceToPlayer = Vector3.Distance(transform.position, player.position);
-        if (distanceToPlayer <= visionRadius)
+        if (!navMeshAgent.isOnNavMesh)
         {
-            // 2. Verificar el ángulo (que el jugador esté dentro del cono frontal de visión)
-            Vector3 directionToPlayer = (player.position - transform.position).normalized;
-            float angleBetweenEnemyAndPlayer = Vector3.Angle(transform.forward, directionToPlayer);
-
-            // Si el ángulo es menor a la mitad del cono total, significa que está al frente
-            if (angleBetweenEnemyAndPlayer < visionAngle / 2f)
+            if (NavMesh.SamplePosition(transform.position, out NavMeshHit hit, 5f, NavMesh.AllAreas))
+                navMeshAgent.Warp(hit.position);
+            else
             {
-                return true;
+                Debug.LogError("EnemyPatrol: Mohan no está sobre el NavMesh. Haz Bake.", this);
+                enabled = false;
+                return;
             }
         }
-        return false;
+
+        navMeshAgent.speed = patrolSpeed;
+        GoToCurrentPoint();
     }
 
-    void PatrolLogic()
+    private void Update()
     {
-        if (patrolPoints.Length == 0) return;
+        if (player == null) return;
 
-        // Comprobar si llegó al punto de patrulla actual
-        if (!navMeshAgent.pathPending && navMeshAgent.remainingDistance <= navMeshAgent.stoppingDistance + 0.5f)
+        bool sees = CanSeePlayer();
+
+        if (sees)
         {
-            MoveToNextPoint();
+            if (!chasing)
+            {
+                chasing = true;
+                Debug.Log("Mohan te detectó");
+                if (advertencia != null) advertencia.MostrarAdvertencia();
+            }
+            loseTimer = loseSightTime;
+        }
+        else if (chasing)
+        {
+            loseTimer -= Time.deltaTime;
+            if (loseTimer <= 0f)
+            {
+                chasing = false;
+                if (advertencia != null) advertencia.OcultarAdvertencia();
+                navMeshAgent.speed = patrolSpeed;
+                GoToCurrentPoint();
+            }
+        }
+
+        if (chasing)
+        {
+            navMeshAgent.isStopped = false;
+            navMeshAgent.speed = chaseSpeed;
+            navMeshAgent.SetDestination(player.position);
+        }
+        else
+        {
+            Patrol();
         }
     }
 
-    void MoveToNextPoint()
+    private void Patrol()
     {
-        if (patrolPoints.Length == 0) return;
+        if (patrolPoints == null || patrolPoints.Length == 0) return;
+        if (navMeshAgent.pathPending) return;
 
-        navMeshAgent.destination = patrolPoints[currentPointIndex].position;
-        currentPointIndex = (currentPointIndex + 1) % patrolPoints.Length;
+        if (navMeshAgent.remainingDistance <= navMeshAgent.stoppingDistance + 0.5f)
+        {
+            waitTimer += Time.deltaTime;
+            if (waitTimer >= waitAtPoint)
+            {
+                waitTimer = 0f;
+                currentPointIndex = (currentPointIndex + 1) % patrolPoints.Length;
+                GoToCurrentPoint();
+            }
+        }
     }
 
-    // Dibuja el radio y el cono de visión en la escena de Unity para ayudarte a calibrarlo
-    void OnDrawGizmosSelected()
+    private void GoToCurrentPoint()
     {
-        // Dibuja la esfera del radio total de visión (Amarillo)
+        if (patrolPoints == null || patrolPoints.Length == 0) return;
+        if (patrolPoints[currentPointIndex] == null) return;
+
+        navMeshAgent.isStopped = false;
+        navMeshAgent.SetDestination(patrolPoints[currentPointIndex].position);
+    }
+
+    private bool CanSeePlayer()
+    {
+        Vector3 delta = player.position - transform.position;
+        delta.y = 0f;
+        float dist = delta.magnitude;
+
+        if (dist > visionRadius) return false;
+
+        bool cerca = dist <= closeDetectionRadius;
+        bool enCono = Vector3.Angle(transform.forward, delta) <= visionAngle * 0.5f;
+
+        if (!cerca && !enCono) return false;
+
+        return HayLineaDeVision();
+    }
+
+    private bool HayLineaDeVision()
+    {
+        Vector3 ojos = transform.position + Vector3.up * eyeHeight;
+        Vector3 objetivo = player.position + Vector3.up * 1f;
+        Vector3 dir = objetivo - ojos;
+
+        RaycastHit[] golpes = Physics.RaycastAll(ojos, dir.normalized, dir.magnitude,
+                                                 obstacleMask, QueryTriggerInteraction.Ignore);
+
+        float mejor = float.MaxValue;
+        bool ve = true;
+
+        foreach (RaycastHit h in golpes)
+        {
+            if (h.transform.IsChildOf(transform)) continue;
+
+            if (h.distance < mejor)
+            {
+                mejor = h.distance;
+                ve = h.transform == player || h.transform.IsChildOf(player);
+            }
+        }
+        return ve;
+    }
+
+    private void OnDrawGizmosSelected()
+    {
         Gizmos.color = Color.yellow;
         Gizmos.DrawWireSphere(transform.position, visionRadius);
+        Gizmos.color = Color.magenta;
+        Gizmos.DrawWireSphere(transform.position, closeDetectionRadius);
 
-        // Calcula las líneas del cono de visión (Rojo)
-        Vector3 leftBoundary = Quaternion.Euler(0, -visionAngle / 2f, 0) * transform.forward * visionRadius;
-        Vector3 rightBoundary = Quaternion.Euler(0, visionAngle / 2f, 0) * transform.forward * visionRadius;
-
+        Vector3 izq = Quaternion.Euler(0, -visionAngle / 2f, 0) * transform.forward * visionRadius;
+        Vector3 der = Quaternion.Euler(0, visionAngle / 2f, 0) * transform.forward * visionRadius;
         Gizmos.color = Color.red;
-        Gizmos.DrawLine(transform.position, transform.position + leftBoundary);
-        Gizmos.DrawLine(transform.position, transform.position + rightBoundary);
+        Gizmos.DrawLine(transform.position, transform.position + izq);
+        Gizmos.DrawLine(transform.position, transform.position + der);
+
+        if (patrolPoints != null)
+        {
+            Gizmos.color = Color.cyan;
+            foreach (Transform p in patrolPoints)
+                if (p != null) Gizmos.DrawSphere(p.position, 0.3f);
+        }
     }
 }

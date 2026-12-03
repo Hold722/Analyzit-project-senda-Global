@@ -4,10 +4,11 @@ public class MohanAdvertencia : MonoBehaviour
 {
     [Header("Referencias")]
     public GameObject imagenAdvertencia;    // La imagen (o su Canvas) de advertencia
-    public AudioSource audioAdvertencia;    // Si está vacío usa el AudioSource de este objeto
+    public AudioSource audioAdvertencia;    // Si está vacío lo busca en este objeto o en sus hijos
+    public AudioClip sonidoAdvertencia;     // Opcional: si está vacío usa el clip del AudioSource
 
     [Header("Comportamiento")]
-    public float cooldownSonido = 5f;       // Tiempo mínimo entre un sonido y otro
+    public float cooldownSonido = 5f;
 
     private bool visible;
     private float proximoSonido;
@@ -15,7 +16,10 @@ public class MohanAdvertencia : MonoBehaviour
     private void Awake()
     {
         if (audioAdvertencia == null)
-            audioAdvertencia = GetComponent<AudioSource>();
+            audioAdvertencia = GetComponentInChildren<AudioSource>();
+
+        if (audioAdvertencia == null)
+            Debug.LogWarning("MohanAdvertencia: no encontré ningún AudioSource. Arrástralo al campo Audio Advertencia.", this);
     }
 
     private void Start()
@@ -24,23 +28,19 @@ public class MohanAdvertencia : MonoBehaviour
             imagenAdvertencia.SetActive(false);
     }
 
-    // Llamar cuando Mohan detecta al jugador
     public void MostrarAdvertencia()
     {
         if (visible) return;
         visible = true;
 
+        Debug.Log("MohanAdvertencia: advertencia activada");
+
         if (imagenAdvertencia != null)
             imagenAdvertencia.SetActive(true);
 
-        if (audioAdvertencia != null && Time.time >= proximoSonido)
-        {
-            audioAdvertencia.Play();
-            proximoSonido = Time.time + cooldownSonido;
-        }
+        ReproducirSonido();
     }
 
-    // Llamar cuando Mohan pierde al jugador
     public void OcultarAdvertencia()
     {
         if (!visible) return;
@@ -48,5 +48,21 @@ public class MohanAdvertencia : MonoBehaviour
 
         if (imagenAdvertencia != null)
             imagenAdvertencia.SetActive(false);
+    }
+
+    private void ReproducirSonido()
+    {
+        if (audioAdvertencia == null || Time.time < proximoSonido) return;
+
+        AudioClip clip = sonidoAdvertencia != null ? sonidoAdvertencia : audioAdvertencia.clip;
+
+        if (clip == null)
+        {
+            Debug.LogWarning("MohanAdvertencia: el AudioSource no tiene clip asignado.", this);
+            return;
+        }
+
+        audioAdvertencia.PlayOneShot(clip);
+        proximoSonido = Time.time + cooldownSonido;
     }
 }
